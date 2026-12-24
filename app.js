@@ -128,10 +128,10 @@ let META = null;         // { salt, iter }
 let S = null;            // données déchiffrées
 let dirty = false, saveTimer = null, saveChain = Promise.resolve();
 const photoURL = new Map();
-const ui = { filter: 'actifs', q: '', lastRoute: '' };
+const ui = { filter: 'actifs', q: '', lastRoute: '', open: {} };
 
 function blankState() {
-  return { v: 1, patients: [], settings: { autolock: 5, lastBackup: 0 } };
+  return { v: 1, patients: [], templates: [], settings: { autolock: 5, lastBackup: 0 } };
 }
 function markDirty() {
   dirty = true;
@@ -193,6 +193,8 @@ const MOB_COLS = [
   { k: 'cote', l: 'Côté', type: 'select', opts: ['D', 'G', 'Bilat.'] },
   { k: 'actif', l: 'Actif (°)', type: 'number' },
   { k: 'passif', l: 'Passif (°)', type: 'number' },
+  { k: 'contro', l: 'Côté sain (°)', type: 'number' },
+  { k: 'norme', l: 'Norme' },
   { k: 'rq', l: 'Douleur / sensation de fin', full: true },
 ];
 
@@ -503,6 +505,7 @@ const lockout = {
 };
 function afterUnlock() {
   S.settings = Object.assign({ autolock: 5, lastBackup: 0 }, S.settings || {});
+  S.templates = S.templates || [];
   activity = Date.now();
   ui.lastRoute = '';
   if (!location.hash || location.hash === '#') location.hash = '#/';
@@ -763,7 +766,7 @@ function tabBilans(p) {
     </div>
     ${list.length ? `<div class="list">${list.map((b) => {
       const pct = Math.round((filledCount(b.values, all) / all.length) * 100);
-      return `<a class="item" href="#/p/${p.id}/b/${b.id}"><div class="main"><div class="t">Bilan ${esc(b.type.toLowerCase())}</div>
+      return `<a class="item" href="#/p/${p.id}/b/${b.id}"><div class="main"><div class="t">Bilan ${esc(b.type.toLowerCase())}${REGION(b.values.region) ? ' · ' + esc(REGION(b.values.region).l) : ''}</div>
         <div class="s">${fmtDate(b.date)}${b.values.diag ? ' · ' + esc(b.values.diag.split('\n')[0]) : ''}</div></div>
         <span class="badge${pct < 30 ? ' grey' : ''}">${pct} %</span><span class="chev">›</span></a>`;
     }).join('')}</div>` : '<div class="empty">Aucun bilan.</div>'}
@@ -882,17 +885,67 @@ function tabInfos(p) {
 /* =====================================================================
    Vue : bilan
    ===================================================================== */
+function regionSecHTML(reg, v) {
+  const tests = reg.tests.map(([n, but]) => {
+    const key = reg.id + '|' + n;
+    return `<div class="rtest" data-rt="${esc(key)}"><div class="rt-h"><b>${esc(n)}</b><span>${esc(but)}</span></div>
+      <div class="chips rt-res">${['Positif', 'Négatif', 'Douteux'].map((o) => `<button type="button" data-v="${o}">${o}</button>`).join('')}</div>
+      <input class="inp rt-rq" placeholder="Remarque (côté, douleur reproduite…)" aria-label="Remarque ${esc(n)}"></div>`;
+  }).join('');
+  return `<details class="sec" data-sec="region"><summary>Examen spécifique – ${esc(reg.l)} <span class="badge grey" data-cnt="region"></span></summary><div class="body">
+    ${reg.note ? `<div class="banner warn small"><b>Attention</b>${esc(reg.note)}</div>` : ''}
+    <h3 class="sub">Mesures</h3>
+    ${fieldsHTML(regionMesures(reg))}
+    <h3 class="sub">Tests courants</h3>
+    <div class="rtests">${tests}</div>
+    <p class="hint" style="margin-top:10px">Scores conseillés : ${esc(reg.scores)}. À noter dans « Bilan fonctionnel → Scores ».</p>
+  </div></details>`;
+}
+const regionMesures = (reg) => reg.mesures.map((m) => ({ ...m, k: `r_${reg.id}_${m.k}` }));
+function regionFilled(reg, v) {
+  const m = filledCount(v, regionMesures(reg));
+  const t = reg.tests.filter(([n]) => { const x = (v.rt || {})[reg.id + '|' + n]; return x && (x.res || x.rq); }).length;
+  return [m + t, reg.mesures.length + reg.tests.length];
+}
+function amplitudeRows(reg, cote) {
+  const rows = [];
+  for (const [mvt, norme, bilat] of reg.mvts) {
+    const sides = bilat ? ['D', 'G'] : cote === 'Bilatéral' ? ['D', 'G'] : [cote === 'D' || cote === 'G' ? cote : ''];
+    sides.forEach((c) => rows.push({ art: reg.art, mvt, cote: c, norme }));
+  }
+  return rows;
+}
+
 function viewBilan(p, b) {
   const v = b.values;
+  const reg = REGION(v.region);
+  const secs = [];
+  BILAN_FORM.forEach((s) => { secs.push(s); if (s.id === 'mob' && reg) secs.push({ id: 'region' }); });
+  const openKey = b.id;
+  if (!ui.open[openKey]) ui.open[openKey] = new Set(filledCount(v, BILAN_FORM.flatMap((x) => x.f)) === 0 ? ['anam'] : []);
+  const isOpen = (id) => ui.open[openKey].has(id);
+  const secHTML = (s) => {
+    if (s.id === 'region') return regionSecHTML(reg, v);
+    let body = fieldsHTML(s.f);
+    if (s.id === 'mob' && reg) body += `<button type="button" class="btn small" id="prefillMob" style="margin-bottom:12px">Préremplir les amplitudes : ${esc(reg.l)}</button>`;
+    if (s.id === 'tests' && reg) body = `<p class="hint" style="margin-top:0">Les tests courants pour la région « ${esc(reg.l)} » sont dans « Examen spécifique ». Ajoutez ici les autres tests.</p>` + body;
+    return `<details class="sec" data-sec="${s.id}"><summary>${esc(s.id === 'tests' && reg ? 'Autres tests' : s.t)} <span class="badge grey" data-cnt="${s.id}"></span></summary><div class="body">${body}</div></details>`;
+  };
   const html = `${bar({ title: `Bilan – ${fullName(p)}`, back: `#/p/${p.id}/bilans` })}
   <div class="wrap">
-    <div class="card"><div class="grid2">
-      <label class="fld"><span>Type de bilan</span><select data-f="type"><option>Initial</option><option>Intermédiaire</option><option>Final</option></select></label>
-      <label class="fld"><span>Date</span><input type="date" data-f="date"></label></div>
+    <div class="card">
+      <div class="grid2" id="bhead">
+        <label class="fld"><span>Type de bilan</span><select data-f="type"><option>Initial</option><option>Intermédiaire</option><option>Final</option></select></label>
+        <label class="fld"><span>Date</span><input type="date" data-f="date"></label>
+      </div>
+      <div class="grid2" id="breg">
+        <label class="fld"><span>Région examinée</span><select data-f="region"><option value="">Générale</option>${REGIONS.map((r) => `<option value="${r.id}">${esc(r.l)}</option>`).join('')}</select></label>
+        <label class="fld"><span>Côté atteint</span><select data-f="cote"><option value=""></option><option>D</option><option>G</option><option>Bilatéral</option></select></label>
+      </div>
+      ${reg ? '' : '<p class="hint">Choisissez une région pour afficher les mesures et les tests courants de cette zone.</p>'}
       <div class="row"><button type="button" class="btn small ghost" id="openAll">Tout déplier</button><button type="button" class="btn small ghost" id="closeAll">Tout replier</button></div>
     </div>
-    ${BILAN_FORM.map((s, i) => `<details class="sec" data-sec="${s.id}"${i === 0 && filledCount(v, BILAN_FORM.flatMap((x) => x.f)) === 0 ? ' open' : ''}>
-      <summary>${esc(s.t)} <span class="badge grey" data-cnt="${s.id}"></span></summary><div class="body">${fieldsHTML(s.f)}</div></details>`).join('')}
+    ${secs.map(secHTML).join('')}
     <div class="row" style="margin-top:14px"><a class="btn" href="#/p/${p.id}/bilans">Terminer</a></div>
     <button class="btn danger block" id="delB" style="margin-top:8px">Supprimer ce bilan</button>
     <p class="small muted" style="text-align:center">Tout est enregistré automatiquement.</p>
@@ -900,16 +953,59 @@ function viewBilan(p, b) {
   return {
     html,
     mount(r) {
-      const counts = () => BILAN_FORM.forEach((s) => {
-        const c = filledCount(v, s.f), el = $(`[data-cnt="${s.id}"]`, r);
-        el.textContent = `${c}/${s.f.length}`; el.className = 'badge' + (c === 0 ? ' grey' : '');
+      const counts = () => {
+        BILAN_FORM.forEach((s) => {
+          const c = filledCount(v, s.f), el = $(`[data-cnt="${s.id}"]`, r);
+          el.textContent = `${c}/${s.f.length}`; el.className = 'badge' + (c === 0 ? ' grey' : '');
+        });
+        if (reg) {
+          const [c, t] = regionFilled(reg, v), el = $('[data-cnt="region"]', r);
+          el.textContent = `${c}/${t}`; el.className = 'badge' + (c === 0 ? ' grey' : '');
+        }
+      };
+      bind($('#bhead', r), b, [{ k: 'type' }, { k: 'date' }], () => touch(p));
+      bind($('#breg', r), v, [{ k: 'region' }, { k: 'cote' }], (k) => {
+        touch(p);
+        if (k === 'region') { if (v.region) ui.open[openKey].add('region'); render(); }
       });
-      counts();
-      bind(r.querySelector('.card'), b, [{ k: 'type' }, { k: 'date' }], () => touch(p));
       $$('details.sec', r).forEach((d) => {
-        const sec = BILAN_FORM.find((s) => s.id === d.dataset.sec);
+        const id = d.dataset.sec;
+        d.open = isOpen(id);
+        d.addEventListener('toggle', () => { d.open ? ui.open[openKey].add(id) : ui.open[openKey].delete(id); });
+        if (id === 'region') return;
+        const sec = BILAN_FORM.find((s) => s.id === id);
         bind($('.body', d), v, sec.f, () => { touch(p); counts(); });
       });
+      if (reg) {
+        const d = $('details[data-sec="region"]', r);
+        bind(d, v, regionMesures(reg), () => { touch(p); counts(); });
+        v.rt = v.rt || {};
+        $$('.rtest', d).forEach((el) => {
+          const key = el.dataset.rt, get = () => (v.rt[key] = v.rt[key] || { res: '', rq: '' });
+          const cur = v.rt[key] || {};
+          const paint = () => $$('.rt-res button', el).forEach((btn) => btn.classList.toggle('on', (v.rt[key] || {}).res === btn.dataset.v));
+          paint();
+          $('.rt-res', el).classList.toggle('red', cur.res === 'Positif');
+          $('.rt-res', el).addEventListener('click', (e) => {
+            const btn = e.target.closest('button'); if (!btn) return;
+            const o = get(); o.res = o.res === btn.dataset.v ? '' : btn.dataset.v;
+            $('.rt-res', el).classList.toggle('red', o.res === 'Positif');
+            paint(); touch(p); counts();
+          });
+          const rq = $('.rt-rq', el); rq.value = cur.rq || '';
+          rq.addEventListener('input', () => { get().rq = rq.value; touch(p); counts(); });
+        });
+        const pf = $('#prefillMob', r);
+        pf && pf.addEventListener('click', () => {
+          const rows = (v.amplitudes = v.amplitudes || []);
+          const have = new Set(rows.map((x) => [x.art, x.mvt, x.cote].join('|')));
+          const add = amplitudeRows(reg, v.cote).filter((x) => !have.has([x.art, x.mvt, x.cote].join('|')));
+          rows.push(...add); touch(p);
+          toast(add.length ? `${add.length} ligne(s) ajoutée(s)` : 'Amplitudes déjà présentes');
+          render();
+        });
+      }
+      counts();
       $('#openAll', r).onclick = () => $$('details.sec', r).forEach((d) => { d.open = true; });
       $('#closeAll', r).onclick = () => $$('details.sec', r).forEach((d) => { d.open = false; });
       $('#delB', r).onclick = () => {
@@ -921,19 +1017,103 @@ function viewBilan(p, b) {
 }
 
 /* =====================================================================
+   Modèles de séances
+   ===================================================================== */
+const getTpl = (id) => TEMPLATE(id) || (S.templates || []).find((t) => t.id === id);
+const tplTitle = (t) => t ? `${t.grp} – ${t.phase}` : '';
+function patientRegion(p) {
+  const b = [...p.bilans].sort((x, y) => y.date.localeCompare(x.date)).find((x) => x.values.region);
+  return b ? b.values.region : '';
+}
+function applyTemplate(p, s, t) {
+  const add = (k, txt) => { if (!txt) return; s[k] = s[k] ? s[k].trimEnd() + '\n\n' + txt : txt; };
+  add('soins', t.soins);
+  add('consignes', t.consignes);
+  if (t.evol) add('prochaine', (t.next || t.criteres ? 'Évolutions proposées :\n' : '') + t.evol);
+  s.modele = t.id;
+  touch(p);
+}
+function tplDetailHTML(t) {
+  const part = (l, x) => x ? `<h4>${l}</h4><div class="pre">${esc(x)}</div>` : '';
+  const nx = t.next && getTpl(t.next);
+  return part('Objectifs', t.obj) + part('Soins', t.soins) + part('Consignes / auto-exercices', t.consignes) +
+    part('Critères pour passer à la suite', t.criteres) + part('Évolutions proposées', t.evol) +
+    (nx ? `<p class="small muted">Phase suivante : ${esc(nx.phase)}</p>` : '');
+}
+function pickTemplate(p, s) {
+  const region = patientRegion(p);
+  const all = [...(S.templates || []), ...TEMPLATES];
+  let q = '';
+  const m = modal(`<div class="sheet"><h3>Modèles de séances</h3>
+    <p class="small muted" style="margin-top:-4px">Trames indicatives à adapter au patient ; en post-opératoire, suivre le protocole du chirurgien.</p>
+    <input class="search inp" type="search" placeholder="Rechercher (genou, LCA, lombalgie…)" id="tq">
+    <div id="tlist"></div><button class="btn ghost block" id="tclose" style="margin-top:8px">Fermer</button></div>`);
+  const list = () => {
+    const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+    const regName = (id) => (REGION(id) || {}).l || '';
+    const items = all.filter((t) => words.every((w) => [t.grp, t.phase, regName(t.region)].join(' ').toLowerCase().includes(w)));
+    const groups = new Map();
+    items.forEach((t) => { if (!groups.has(t.grp)) groups.set(t.grp, []); groups.get(t.grp).push(t); });
+    const order = [...groups.keys()].sort((a, b) => {
+      const ra = a === 'Mes modèles' ? 0 : groups.get(a)[0].region === region && region ? 1 : 2;
+      const rb = b === 'Mes modèles' ? 0 : groups.get(b)[0].region === region && region ? 1 : 2;
+      return ra - rb;
+    });
+    $('#tlist', m).innerHTML = order.length ? order.map((g) => `<h2 class="sec-title">${esc(g)}${groups.get(g)[0].region === region && region ? ' · conseillé' : ''}</h2>
+      <div class="list">${groups.get(g).map((t) => `<button class="item" data-t="${t.id}"><div class="main"><div class="t">${esc(t.phase)}</div>
+      <div class="s">${esc((t.obj || t.soins || '').split('\n')[0].replace(/^• /, ''))}</div></div><span class="chev">›</span></button>`).join('')}</div>`).join('')
+      : '<div class="empty">Aucun modèle trouvé.</div>';
+  };
+  list();
+  $('#tq', m).addEventListener('input', (e) => { q = e.target.value; list(); });
+  $('#tclose', m).onclick = closeModal;
+  $('#tlist', m).addEventListener('click', (e) => {
+    const it = e.target.closest('[data-t]'); if (!it) return;
+    const t = getTpl(it.dataset.t);
+    const mine = t.id.startsWith('u_');
+    m.innerHTML = `<div class="sheet tpl"><h3>${esc(t.grp)}</h3><p class="muted" style="margin-top:-6px">${esc(t.phase)}</p>
+      ${tplDetailHTML(t)}
+      <div class="row" style="margin-top:14px"><button class="btn ghost" id="tback">Retour</button><button class="btn" id="tapply">Appliquer à la séance</button></div>
+      ${mine ? '<button class="btn danger block" id="tdel">Supprimer ce modèle</button>' : ''}
+      <p class="small muted">Le contenu est ajouté à la séance ; vous pouvez ensuite le modifier librement.</p></div>`;
+    $('#tback', m).onclick = () => { closeModal(); pickTemplate(p, s); };
+    $('#tapply', m).onclick = () => { applyTemplate(p, s, t); closeModal(); render(); toast('Modèle appliqué'); };
+    const del = $('#tdel', m);
+    del && (del.onclick = () => {
+      if (!confirm('Supprimer ce modèle personnel ?')) return;
+      S.templates = S.templates.filter((x) => x !== t); markDirty(); closeModal(); pickTemplate(p, s);
+    });
+  });
+}
+
+/* =====================================================================
    Vue : séance
    ===================================================================== */
 function viewSeance(p, s) {
   const num = seanceNum(p, s), n = +p.seancesPrescrites;
   const prev = sortedSeances(p)[num - 2];
+  const tpl = s.modele && getTpl(s.modele);
+  const prevTpl = !tpl && prev && prev.modele && getTpl(prev.modele);
+  const nextTpl = (tpl && tpl.next && getTpl(tpl.next)) || null;
+  const prevNext = prevTpl && prevTpl.next && getTpl(prevTpl.next);
   const html = `${bar({ title: `Séance ${num}${n ? ` / ${n}` : ''} – ${fullName(p)}`, back: `#/p/${p.id}/seances` })}
   <div class="wrap">
     ${p.retenir ? `<div class="banner warn"><b>⚠️ À retenir</b><span style="white-space:pre-wrap">${esc(p.retenir)}</span></div>` : ''}
     ${prev && prev.prochaine ? `<div class="banner"><b>Prévu la dernière fois (${fmtDate(prev.date)})</b><span style="white-space:pre-wrap">${esc(prev.prochaine)}</span></div>` : ''}
+    ${tpl ? `<details class="sec tplcard"><summary>📋 ${esc(tplTitle(tpl))}</summary><div class="body tpl">${tplDetailHTML(tpl)}
+        <div class="row" style="margin-bottom:10px">${nextTpl ? `<button class="btn small" id="goNext">Passer à : ${esc(nextTpl.phase.split(' · ')[0])}</button>` : ''}
+        <button class="btn small ghost" id="pickT">Autre modèle</button></div></div></details>`
+    : prevTpl ? `<div class="card"><h2>Modèle de la séance précédente</h2><div style="margin-bottom:10px">${esc(tplTitle(prevTpl))}</div>
+        <div class="row"><button class="btn small ghost" id="samePrev">Reprendre ce modèle</button>${prevNext ? `<button class="btn small" id="nextPrev">Passer à : ${esc(prevNext.phase.split(' · ')[0])}</button>` : ''}</div>
+        <button class="btn small ghost block" id="pickT" style="margin-top:8px">Choisir un autre modèle</button></div>`
+    : `<button class="btn ghost block" id="pickT" style="margin-bottom:12px">📋 Utiliser un modèle de séance</button>`}
     <div class="card">
       <label class="fld"><span>Date</span><input type="date" data-f="date"></label>
       ${fieldsHTML(SEANCE_FORM)}
-      ${prev && prev.soins ? '<button type="button" class="btn small ghost" id="copyPrev">Reprendre les soins de la séance précédente</button>' : ''}
+      <div class="row">
+        ${prev && prev.soins ? '<button type="button" class="btn small ghost" id="copyPrev">Reprendre les soins précédents</button>' : ''}
+        <button type="button" class="btn small ghost" id="saveT">Enregistrer comme modèle</button>
+      </div>
     </div>
     <a class="btn block" href="#/p/${p.id}/seances">Terminer</a>
     <button class="btn danger block" id="delS" style="margin-top:8px">Supprimer cette séance</button>
@@ -941,11 +1121,26 @@ function viewSeance(p, s) {
   return {
     html,
     mount(r) {
-      bind(r, s, [{ k: 'date' }, ...SEANCE_FORM], () => touch(p));
-      const cp = $('#copyPrev', r);
-      cp && cp.addEventListener('click', () => {
+      bind($$('.card', r).pop(), s, [{ k: 'date' }, ...SEANCE_FORM], () => touch(p));
+      const on = (id, fn) => { const el = $('#' + id, r); el && el.addEventListener('click', fn); };
+      on('pickT', () => pickTemplate(p, s));
+      on('goNext', () => {
+        if (!confirm(`Appliquer « ${nextTpl.phase} » à cette séance ?\n\nAstuce : en général on change de phase lors d’une nouvelle séance, une fois les critères atteints.`)) return;
+        applyTemplate(p, s, nextTpl); render(); toast('Phase suivante appliquée');
+      });
+      on('samePrev', () => { applyTemplate(p, s, prevTpl); render(); toast('Modèle appliqué'); });
+      on('nextPrev', () => { applyTemplate(p, s, prevNext); render(); toast('Phase suivante appliquée'); });
+      on('copyPrev', () => {
         const ta = $('[data-f="soins"]', r);
         s.soins = (s.soins ? s.soins + '\n' : '') + prev.soins; ta.value = s.soins; touch(p); toast('Soins repris');
+      });
+      on('saveT', () => {
+        if (!s.soins && !s.consignes) { toast('Remplissez d’abord les soins ou les consignes.'); return; }
+        const name = prompt('Nom du modèle (ex : Genou – renforcement fin de rééducation)', tpl ? tplTitle(tpl) : (p.motif || ''));
+        if (!name || !name.trim()) return;
+        S.templates = S.templates || [];
+        S.templates.push({ id: 'u_' + uid(), grp: 'Mes modèles', phase: name.trim(), region: patientRegion(p), obj: '', soins: s.soins || '', consignes: s.consignes || '', criteres: '', evol: s.prochaine || '', next: '' });
+        markDirty(); toast('Modèle enregistré dans « Mes modèles »');
       });
       $('#delS', r).onclick = () => {
         if (!confirm('Supprimer cette séance ?')) return;
@@ -962,6 +1157,13 @@ function dlHTML(pairs) {
   const rows = pairs.filter(([, v]) => !isEmpty(v));
   return rows.length ? `<dl>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(Array.isArray(v) ? v.join(', ') : v)}</dd>`).join('')}</dl>` : '';
 }
+function regionPrint(b) {
+  const reg = REGION(b.values.region); if (!reg) return '';
+  const d = dlHTML(regionMesures(reg).map((f) => [f.l, b.values[f.k]]));
+  const rows = reg.tests.map(([n]) => [n, (b.values.rt || {})[reg.id + '|' + n]]).filter(([, x]) => x && (x.res || x.rq));
+  const t = rows.length ? `<table><tr><th>Test</th><th>Résultat</th><th>Remarque</th></tr>${rows.map(([n, x]) => `<tr><td>${esc(n)}</td><td>${esc(x.res || '')}</td><td>${esc(x.rq || '')}</td></tr>`).join('')}</table>` : '';
+  return d || t ? `<h3>Examen spécifique – ${esc(reg.l)}</h3>${d}${t}` : '';
+}
 function viewPrint(p) {
   const a = age(p.naissance);
   const info = PATIENT_FORM.flatMap((s) => s.f).filter((f) => !['nom', 'prenom', 'prochainRdv'].includes(f.k))
@@ -974,11 +1176,13 @@ function viewPrint(p) {
         return rows.length ? `<table><tr>${f.cols.map((c) => `<th>${esc(c.l)}</th>`).join('')}</tr>${rows.map((r) => `<tr>${f.cols.map((c) => `<td>${esc(r[c.k] || '')}</td>`).join('')}</tr>`).join('')}</table>` : '';
       }).join('');
       const d = dlHTML(simple);
-      return d || tables ? `<h3>${esc(s.t)}</h3>${d}${tables}` : '';
+      const out = d || tables ? `<h3>${esc(s.t)}</h3>${d}${tables}` : '';
+      return s.id === 'mob' ? out + regionPrint(b) : out;
     }).join('');
-    return `<h2>Bilan ${esc(b.type.toLowerCase())} – ${fmtDate(b.date)}</h2>${secs || '<p class="muted">Bilan vide.</p>'}`;
+    const reg = REGION(b.values.region);
+    return `<h2>Bilan ${esc(b.type.toLowerCase())} – ${fmtDate(b.date)}${reg ? ' – ' + esc(reg.l) : ''}${b.values.cote ? ' (' + esc(b.values.cote) + ')' : ''}</h2>${secs || '<p class="muted">Bilan vide.</p>'}`;
   }).join('');
-  const seances = sortedSeances(p).map((s, i) => `<div class="seance"><b>Séance ${i + 1} – ${fmtDate(s.date)}</b>${!isEmpty(s.evaAvant) || !isEmpty(s.evaApres) ? ` · EVA ${isEmpty(s.evaAvant) ? '–' : s.evaAvant} → ${isEmpty(s.evaApres) ? '–' : s.evaApres}` : ''}
+  const seances = sortedSeances(p).map((s, i) => `<div class="seance"><b>Séance ${i + 1} – ${fmtDate(s.date)}</b>${s.modele && getTpl(s.modele) ? ` · <i>${esc(tplTitle(getTpl(s.modele)))}</i>` : ''}${!isEmpty(s.evaAvant) || !isEmpty(s.evaApres) ? ` · EVA ${isEmpty(s.evaAvant) ? '–' : s.evaAvant} → ${isEmpty(s.evaApres) ? '–' : s.evaApres}` : ''}
 ${SEANCE_FORM.filter((f) => f.type !== 'eva' && s[f.k]).map((f) => `<i>${esc(f.l)} :</i> ${esc(s[f.k])}`).join('\n')}</div>`).join('');
   const html = `${bar({ title: 'Export du dossier', back: `#/p/${p.id}` })}
   <div class="wrap">

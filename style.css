@@ -223,3 +223,19 @@ details.sec > .body { padding: 0 14px 6px; }
   .card { padding: 0; }
   .wrap { max-width: none; padding: 0; }
 }
+
+/* ---------- bilan par région & modèles ---------- */
+h3.sub { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 16px 2px 8px; font-weight: 600; }
+.rtests { display: flex; flex-direction: column; gap: 8px; }
+.rtest { border: 1px solid var(--line); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.rt-h b { display: block; }
+.rt-h span { font-size: 13px; color: var(--muted); }
+.rtest .chips button { padding: 6px 12px; }
+.rtest .rt-res:not(.red) button.on { background: var(--ok); color: #fff; }
+.rtest .rt-rq { min-height: 38px; padding: 8px 10px; font-size: 16px; }
+.banner.small { font-size: 13px; }
+.tpl h4 { margin: 12px 0 4px; font-size: 14px; color: var(--primary); }
+.tpl .pre { white-space: pre-wrap; font-size: 14px; }
+.tplcard > summary { font-weight: 600; }
+.sheet .search { margin-bottom: 4px; border: 1px solid var(--line); }
+.sheet .list .item { font-size: 15px; }
