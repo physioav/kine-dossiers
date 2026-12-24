@@ -18,6 +18,7 @@ Application web personnelle pour iPhone : dossiers patients, bilan kiné complet
 - Encadré « À retenir » (allergies, contre-indications…) rappelé à chaque séance.
 - Bilan complet : anamnèse, drapeaux rouges / jaunes, douleur (EVA), observation, amplitudes, testing, neuro, tests spécifiques, fonctionnel et scores, diagnostic kiné et projet de soins.
 - **Bilan par région** (rachis cervical, lombaire, épaule, coude, poignet/main, hanche, genou, cheville/pied) : mesures spécifiques, tests courants avec résultat Positif / Négatif / Douteux, scores conseillés, signes d'alerte, et amplitudes préremplies avec les normes.
+- **Fiches des tests** : pour chaque test, position, réalisation, critère de positivité, ce qu'il recherche, et lien vers une démonstration vidéo. Page « Guide des tests » consultable depuis l'accueil (icône livre).
 - Bilans intermédiaire et final en copiant le précédent.
 - Notes de séance (EVA début / fin, soins, consignes, à prévoir) avec numérotation par rapport à l'ordonnance.
 - **Modèles de séances par phase** (LCA, entorse de cheville, lombalgie, cervicalgie, coiffe, capsulite, PTG, PTH, épicondylalgie, Achille, fémoro-patellaire, prévention des chutes) : objectifs, soins, consignes, critères de passage et évolutions proposées, avec un bouton « Passer à la phase suivante ». Possibilité d'enregistrer ses propres modèles.

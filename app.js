@@ -54,6 +54,7 @@ function unb64(str) {
 }
 
 const ICONS = {
+  book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>',
   back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>',
   gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
   lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
@@ -556,6 +557,7 @@ function render() {
     else view = viewPatient(p, b || 'resume');
   } else if (a === 'new') view = viewNew();
   else if (a === 'settings') view = viewSettings();
+  else if (a === 'tests') view = viewTests(id);
   else view = viewHome();
   const app = $('#app');
   app.innerHTML = view.html;
@@ -601,7 +603,7 @@ function viewHome() {
   const sinceBackup = S.settings.lastBackup ? Math.floor((Date.now() - S.settings.lastBackup) / DAY) : null;
   const needBackup = S.patients.length > 0 && (sinceBackup === null || sinceBackup >= 7);
 
-  const html = `${bar({ title: 'Mes patients', big: true, right: `<button class="icon-btn" data-act="lock" aria-label="Verrouiller">${ICONS.lock}</button><a class="icon-btn" href="#/settings" aria-label="Réglages">${ICONS.gear}</a>` })}
+  const html = `${bar({ title: 'Mes patients', big: true, right: `<a class="icon-btn" href="#/tests" aria-label="Guide des tests">${ICONS.book}</a><button class="icon-btn" data-act="lock" aria-label="Verrouiller">${ICONS.lock}</button><a class="icon-btn" href="#/settings" aria-label="Réglages">${ICONS.gear}</a>` })}
   <div class="wrap">
     ${needBackup ? `<a class="banner warn" href="#/settings" style="display:block;text-decoration:none"><b>Pensez à sauvegarder</b>${sinceBackup === null ? 'Aucune sauvegarde pour l’instant.' : `Dernière sauvegarde il y a ${sinceBackup} jours.`} Touchez ici.</a>` : ''}
     ${alerts.length ? `<h2 class="sec-title">À venir</h2><div class="list">${alerts.map((a) => `
@@ -889,6 +891,7 @@ function regionSecHTML(reg, v) {
   const tests = reg.tests.map(([n, but]) => {
     const key = reg.id + '|' + n;
     return `<div class="rtest" data-rt="${esc(key)}"><div class="rt-h"><b>${esc(n)}</b><span>${esc(but)}</span></div>
+      ${testInfo(reg.id, n) ? `<button type="button" class="rt-info-btn" aria-expanded="false">ⓘ Comment faire ce test ?</button><div class="rt-info" hidden>${testInfoHTML(reg.id, n)}</div>` : ''}
       <div class="chips rt-res">${['Positif', 'Négatif', 'Douteux'].map((o) => `<button type="button" data-v="${o}">${o}</button>`).join('')}</div>
       <input class="inp rt-rq" placeholder="Remarque (côté, douleur reproduite…)" aria-label="Remarque ${esc(n)}"></div>`;
   }).join('');
@@ -899,7 +902,15 @@ function regionSecHTML(reg, v) {
     <h3 class="sub">Tests courants</h3>
     <div class="rtests">${tests}</div>
     <p class="hint" style="margin-top:10px">Scores conseillés : ${esc(reg.scores)}. À noter dans « Bilan fonctionnel → Scores ».</p>
+    <a class="btn small ghost" href="#/tests/${reg.id}">${ICONS.book.replace('<svg', '<svg width="16" height="16"')} Guide des tests de la région</a>
   </div></details>`;
+}
+function testInfoHTML(regionId, name) {
+  const t = testInfo(regionId, name); if (!t) return '';
+  const row = (l, x) => x ? `<div class="ti-row"><b>${l}</b><span>${esc(x)}</span></div>` : '';
+  const q = encodeURIComponent(`${name} test ${(REGION(regionId) || {}).l || ''} kinésithérapie`);
+  return row('Position', t.pos) + row('Réalisation', t.geste) + row('Positif si', t.positif) + row('Recherche', t.cherche) + row('À savoir', t.note) +
+    `<a class="ti-video" href="https://www.youtube.com/results?search_query=${q}" target="_blank" rel="noopener">▶︎ Voir une démonstration en vidéo</a>`;
 }
 const regionMesures = (reg) => reg.mesures.map((m) => ({ ...m, k: `r_${reg.id}_${m.k}` }));
 function regionFilled(reg, v) {
@@ -992,6 +1003,8 @@ function viewBilan(p, b) {
             $('.rt-res', el).classList.toggle('red', o.res === 'Positif');
             paint(); touch(p); counts();
           });
+          const ib = $('.rt-info-btn', el);
+          ib && ib.addEventListener('click', () => { const box = $('.rt-info', el); box.hidden = !box.hidden; ib.setAttribute('aria-expanded', String(!box.hidden)); ib.textContent = box.hidden ? 'ⓘ Comment faire ce test ?' : 'Masquer l’explication'; });
           const rq = $('.rt-rq', el); rq.value = cur.rq || '';
           rq.addEventListener('input', () => { get().rq = rq.value; touch(p); counts(); });
         });
@@ -1217,6 +1230,41 @@ ${SEANCE_FORM.filter((f) => f.type !== 'eva' && s[f.k]).map((f) => `<i>${esc(f.l
 /* =====================================================================
    Vue : réglages, sauvegarde, restauration
    ===================================================================== */
+/* =====================================================================
+   Vue : guide des tests
+   ===================================================================== */
+function viewTests(regionId) {
+  const html = `${bar({ title: 'Guide des tests', back: '#/' })}
+  <div class="wrap">
+    <input class="search" type="search" placeholder="Rechercher un test (Lachman, canal carpien…)" id="tq2" value="${esc(ui.tq || '')}">
+    <div class="chips" id="treg" style="margin-bottom:12px"><button data-v="" class="${!regionId ? 'on' : ''}">Toutes</button>${REGIONS.map((r) => `<button data-v="${r.id}" class="${regionId === r.id ? 'on' : ''}">${esc(r.l)}</button>`).join('')}</div>
+    <div id="tguide"></div>
+    <p class="small muted">Fiches indicatives. Un test isolé ne fait pas un diagnostic : interpréter avec l’anamnèse et les autres tests.</p>
+  </div>`;
+  return {
+    html,
+    mount(r) {
+      const paint = () => {
+        const words = (ui.tq || '').toLowerCase().split(/\s+/).filter(Boolean);
+        const regs = REGIONS.filter((x) => !regionId || x.id === regionId);
+        $('#tguide', r).innerHTML = regs.map((reg) => {
+          const items = reg.tests.filter(([n, but]) => {
+            const t = testInfo(reg.id, n) || {};
+            const hay = [n, but, t.cherche, t.positif, reg.l].join(' ').toLowerCase();
+            return words.every((w) => hay.includes(w));
+          });
+          if (!items.length) return '';
+          return `<h2 class="sec-title">${esc(reg.l)}</h2>${items.map(([n, but]) => `<details class="sec"><summary><span><span style="display:block">${esc(n)}</span><span class="small muted" style="font-weight:400">${esc(but)}</span></span></summary>
+            <div class="body rt-info">${testInfoHTML(reg.id, n)}</div></details>`).join('')}`;
+        }).join('') || '<div class="empty">Aucun test trouvé.</div>';
+      };
+      paint();
+      $('#tq2', r).addEventListener('input', (e) => { ui.tq = e.target.value; paint(); });
+      $('#treg', r).addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) go('#/tests' + (b.dataset.v ? '/' + b.dataset.v : '')); });
+    },
+  };
+}
+
 let pendingBackup = null;
 function viewSettings() {
   const st = S.settings;

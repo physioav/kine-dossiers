@@ -239,3 +239,9 @@ h3.sub { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; colo
 .tplcard > summary { font-weight: 600; }
 .sheet .search { margin-bottom: 4px; border: 1px solid var(--line); }
 .sheet .list .item { font-size: 15px; }
+.rt-info-btn { align-self: flex-start; border: 0; background: none; color: var(--primary); font-size: 14px; font-weight: 600; padding: 0; cursor: pointer; }
+.rt-info { background: var(--primary-soft); border-radius: 10px; padding: 10px 12px; font-size: 14px; display: flex; flex-direction: column; gap: 8px; }
+details.sec > .body.rt-info { margin: 0 14px 14px; }
+.rt-info[hidden] { display: none; }
+.ti-row b { display: block; color: var(--primary); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 1px; }
+.ti-video { font-weight: 600; text-decoration: none; }
