@@ -547,13 +547,16 @@ function render() {
   if (!KEY) return;
   flush();
   const route = location.hash.replace(/^#\/?/, '');
-  const [a, id, b, sub] = route.split('/');
+  const [a, id, b, sub, extra] = route.split('/');
   let view;
   if (a === 'p' && P(id)) {
     const p = P(id);
     if (b === 'b' && p.bilans.find((x) => x.id === sub)) view = viewBilan(p, p.bilans.find((x) => x.id === sub));
     else if (b === 's' && p.seances.find((x) => x.id === sub)) view = viewSeance(p, p.seances.find((x) => x.id === sub));
     else if (b === 'print') view = viewPrint(p);
+    else if (b === 'prog') { const g = (p.programmes || []).find((x) => x.id === sub); view = g ? viewProgram(p, g) : viewPrograms(p); }
+    else if (b === 'cmp') view = viewCompare(p);
+    else if (b === 'cr') { const c = (p.courriers || []).find((x) => x.id === sub); view = c ? viewLetter(p, c) : viewLetterNew(p); }
     else view = viewPatient(p, b || 'resume');
   } else if (a === 'new') view = viewNew();
   else if (a === 'settings') view = viewSettings();
@@ -721,6 +724,11 @@ function tabResume(p, a) {
       ${p.prescripteur ? `<div class="small muted">Prescripteur : ${esc(p.prescripteur)}${p.dateOrdonnance ? ` (${fmtDate(p.dateOrdonnance)})` : ''}</div>` : ''}
       ${p.prochainRdv ? `<div class="small" style="margin-top:6px">Prochain RDV : <b>${esc(fmtDateTime(p.prochainRdv))}</b></div>` : ''}
     </div>
+    <div class="card tools"><h2>Outils</h2>
+      <a class="tool" href="#/p/${p.id}/prog"><span>🏋️</span><div><b>Programme d’exercices</b><small>${(p.programmes || []).length ? `${p.programmes.length} programme(s)` : 'à envoyer au patient'}</small></div><i>›</i></a>
+      <a class="tool" href="#/p/${p.id}/cmp"><span>📊</span><div><b>Comparer les bilans</b><small>${p.bilans.length >= 2 ? `${p.bilans.length} bilans` : 'dès 2 bilans'}</small></div><i>›</i></a>
+      <a class="tool" href="#/p/${p.id}/cr"><span>✉️</span><div><b>Compte-rendu au médecin</b><small>${(p.courriers || []).length ? `${p.courriers.length} courrier(s)` : 'rédigé à partir des bilans'}</small></div><i>›</i></a>
+    </div>
     ${chartHTML(p)}
     ${lastB ? `<div class="card"><h2>Dernier bilan – ${esc(lastB.type)} du ${fmtDate(lastB.date)}</h2>
       ${lastB.values.diag ? `<div style="white-space:pre-wrap">${esc(lastB.values.diag)}</div>` : '<div class="muted small">Diagnostic kiné non renseigné.</div>'}
@@ -772,6 +780,7 @@ function tabBilans(p) {
         <div class="s">${fmtDate(b.date)}${b.values.diag ? ' · ' + esc(b.values.diag.split('\n')[0]) : ''}</div></div>
         <span class="badge${pct < 30 ? ' grey' : ''}">${pct} %</span><span class="chev">›</span></a>`;
     }).join('')}</div>` : '<div class="empty">Aucun bilan.</div>'}
+    ${list.length ? `<div class="row" style="margin-bottom:12px">${list.length >= 2 ? `<a class="btn ghost" href="#/p/${p.id}/cmp">📊 Comparer</a>` : ''}<a class="btn ghost" href="#/p/${p.id}/cr">✉️ Compte-rendu</a></div>` : ''}
     <p class="small muted">« Copier le dernier » reprend le bilan précédent pour un bilan intermédiaire ou final : vous n’avez plus qu’à mettre à jour ce qui a changé.</p>`;
   return {
     html,
@@ -938,6 +947,8 @@ function viewBilan(p, b) {
   const secHTML = (s) => {
     if (s.id === 'region') return regionSecHTML(reg, v);
     let body = fieldsHTML(s.f);
+    if (s.id === 'dlr') body = bodyChartHTML() + body;
+    if (s.id === 'fonc') body += '<button type="button" class="btn small" id="addQuest" style="margin-bottom:12px">📝 Remplir un questionnaire (score calculé)</button>';
     if (s.id === 'mob' && reg) body += `<button type="button" class="btn small" id="prefillMob" style="margin-bottom:12px">Préremplir les amplitudes : ${esc(reg.l)}</button>`;
     if (s.id === 'tests' && reg) body = `<p class="hint" style="margin-top:0">Les tests courants pour la région « ${esc(reg.l)} » sont dans « Examen spécifique ». Ajoutez ici les autres tests.</p>` + body;
     return `<details class="sec" data-sec="${s.id}"><summary>${esc(s.id === 'tests' && reg ? 'Autres tests' : s.t)} <span class="badge grey" data-cnt="${s.id}"></span></summary><div class="body">${body}</div></details>`;
@@ -1018,6 +1029,8 @@ function viewBilan(p, b) {
           render();
         });
       }
+      mountBodyChart(r, v, () => touch(p));
+      const aq = $('#addQuest', r); aq && aq.addEventListener('click', () => pickQuestionnaire(p, b));
       counts();
       $('#openAll', r).onclick = () => $$('details.sec', r).forEach((d) => { d.open = true; });
       $('#closeAll', r).onclick = () => $$('details.sec', r).forEach((d) => { d.open = false; });
@@ -1128,6 +1141,7 @@ function viewSeance(p, s) {
         <button type="button" class="btn small ghost" id="saveT">Enregistrer comme modèle</button>
       </div>
     </div>
+    <a class="btn ghost block" href="#/p/${p.id}/prog" style="margin-bottom:12px">🏋️ Programme d’exercices du patient</a>
     <a class="btn block" href="#/p/${p.id}/seances">Terminer</a>
     <button class="btn danger block" id="delS" style="margin-top:8px">Supprimer cette séance</button>
   </div>`;
@@ -1135,6 +1149,7 @@ function viewSeance(p, s) {
     html,
     mount(r) {
       bind($$('.card', r).pop(), s, [{ k: 'date' }, ...SEANCE_FORM], () => touch(p));
+      addQuickPhrases(r);
       const on = (id, fn) => { const el = $('#' + id, r); el && el.addEventListener('click', fn); };
       on('pickT', () => pickTemplate(p, s));
       on('goNext', () => {
@@ -1190,7 +1205,8 @@ function viewPrint(p) {
       }).join('');
       const d = dlHTML(simple);
       const out = d || tables ? `<h3>${esc(s.t)}</h3>${d}${tables}` : '';
-      return s.id === 'mob' ? out + regionPrint(b) : out;
+      const bc = s.id === 'dlr' && (b.values.bodychart || []).length ? `<div class="bc-print">${bodyChartSVG(b.values.bodychart)}</div>` : '';
+      return s.id === 'mob' ? out + regionPrint(b) : bc ? (out || `<h3>${esc(s.t)}</h3>`) + bc : out;
     }).join('');
     const reg = REGION(b.values.region);
     return `<h2>Bilan ${esc(b.type.toLowerCase())} – ${fmtDate(b.date)}${reg ? ' – ' + esc(reg.l) : ''}${b.values.cote ? ' (' + esc(b.values.cote) + ')' : ''}</h2>${secs || '<p class="muted">Bilan vide.</p>'}`;
@@ -1281,6 +1297,8 @@ function viewSettings() {
       <label class="btn ghost block">Restaurer une sauvegarde<input type="file" id="restore" accept=".kine,application/octet-stream,application/json,*/*" hidden></label>
     </div>
 
+    ${settingsExtraHTML()}
+
     <h2 class="sec-title">Sécurité</h2>
     <div class="card">
       <label class="fld"><span>Verrouillage automatique</span>
@@ -1298,6 +1316,7 @@ function viewSettings() {
   return {
     html,
     mount(r) {
+      settingsExtraMount(r);
       $('#autolock', r).onchange = (e) => { st.autolock = +e.target.value; markDirty(); toast('Réglage enregistré'); };
       $('#lk', r).onclick = lock;
       $('#mkBk', r).onclick = () => makeBackup(r);
