@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Kiné">
+<meta name="theme-color" content="#f2f4f5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111416" media="(prefers-color-scheme: dark)">
+<meta name="robots" content="noindex, nofollow">
+<title>Kiné – Dossiers patients</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="app" aria-live="polite"></main>
+<div id="modal" class="modal" hidden></div>
+<div id="toast" class="toast" hidden></div>
+
+<datalist id="dl-mouv">
+  <option>Flexion</option><option>Extension</option><option>Abduction</option><option>Adduction</option>
+  <option>Rotation interne</option><option>Rotation externe</option><option>Inclinaison</option><option>Rotation</option>
+  <option>Flexion dorsale</option><option>Flexion plantaire</option><option>Inversion</option><option>Éversion</option>
+  <option>Pronation</option><option>Supination</option><option>Antépulsion</option><option>Rétropulsion</option>
+</datalist>
+<datalist id="dl-art">
+  <option>Rachis cervical</option><option>Rachis thoracique</option><option>Rachis lombaire</option><option>Épaule</option>
+  <option>Coude</option><option>Poignet</option><option>Doigts</option><option>Hanche</option><option>Genou</option>
+  <option>Cheville</option><option>Pied</option><option>ATM</option>
+</datalist>
+<datalist id="dl-tests">
+  <option>Lasègue</option><option>Slump test</option><option>Léri</option><option>Spurling</option>
+  <option>Neer</option><option>Hawkins-Kennedy</option><option>Jobe</option><option>Patte</option><option>Gerber (lift-off)</option>
+  <option>Speed</option><option>Yergason</option><option>Apprehension (épaule)</option><option>Lachman</option>
+  <option>Tiroir antérieur</option><option>Tiroir postérieur</option><option>McMurray</option><option>Thessaly</option>
+  <option>Valgus forcé</option><option>Varus forcé</option><option>FABER (Patrick)</option><option>FADIR</option>
+  <option>Thomas</option><option>Ober</option><option>Trendelenburg</option><option>Tiroir antérieur cheville</option>
+  <option>Squeeze test</option><option>Thompson</option><option>Phalen</option><option>Tinel</option><option>Finkelstein</option>
+  <option>ULNT 1 (médian)</option><option>Romberg</option>
+</datalist>
+<datalist id="dl-scores">
+  <option>EVA / EN douleur</option><option>Oswestry (ODI)</option><option>Roland-Morris</option><option>NDI (Neck Disability Index)</option>
+  <option>DASH / QuickDASH</option><option>Constant-Murley</option><option>SPADI</option><option>KOOS</option>
+  <option>IKDC</option><option>Lysholm</option><option>Lequesne</option><option>WOMAC</option><option>HOOS</option>
+  <option>FAAM</option><option>Start Back</option><option>Tampa (kinésiophobie)</option><option>PCS (catastrophisme)</option>
+  <option>HAD (anxiété / dépression)</option><option>Tinetti</option><option>Berg</option><option>Timed Up and Go (TUG)</option>
+  <option>Test de marche 6 min</option><option>Sit to Stand 30 s</option><option>Appui unipodal</option><option>Borg</option>
+</datalist>
+<datalist id="dl-muscles">
+  <option>Quadriceps</option><option>Ischio-jambiers</option><option>Moyen fessier</option><option>Grand fessier</option>
+  <option>Psoas</option><option>Adducteurs</option><option>Triceps sural</option><option>Tibial antérieur</option>
+  <option>Deltoïde</option><option>Supra-épineux</option><option>Infra-épineux</option><option>Sous-scapulaire</option>
+  <option>Biceps</option><option>Triceps</option><option>Trapèze</option><option>Dentelé antérieur</option>
+  <option>Abdominaux</option><option>Érecteurs du rachis</option><option>Extenseurs du poignet</option><option>Fléchisseurs du poignet</option>
+</datalist>
+
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,1 +1,26 @@
-# kine-dossiers
+# Kiné – Dossiers patients
+
+Application web personnelle pour iPhone : dossiers patients, bilan kiné complet, notes de séance, photos, suivi de l'EVA.
+
+## Confidentialité
+- **Aucune donnée patient n'est envoyée sur Internet** ni stockée dans ce dépôt. Ce dépôt ne contient que le code de l'application.
+- Les données sont enregistrées **uniquement sur l'iPhone**, chiffrées (AES-256, clé dérivée de votre code).
+- Sans le code, les données ne peuvent pas être récupérées : faites des sauvegardes (Réglages → Créer une sauvegarde → Enregistrer dans Fichiers / iCloud Drive).
+
+## Installation sur l'iPhone
+1. Ouvrir l'adresse de l'application dans **Safari**.
+2. Toucher **Partager** → **Sur l'écran d'accueil** → **Ajouter**.
+3. Ouvrir l'app **depuis son icône** et créer votre code.
+   ⚠️ Saisissez vos patients dans l'app installée, pas dans Safari : les deux ne partagent pas les mêmes données.
+
+## Fonctions
+- Liste des patients avec recherche, patients en cours ou archivés.
+- Encadré « À retenir » (allergies, contre-indications…) rappelé à chaque séance.
+- Bilan complet : anamnèse, drapeaux rouges / jaunes, douleur (EVA), observation, amplitudes, testing, neuro, tests spécifiques, fonctionnel et scores, diagnostic kiné et projet de soins.
+- Bilans intermédiaire et final en copiant le précédent.
+- Notes de séance (EVA début / fin, soins, consignes, à prévoir) avec numérotation par rapport à l'ordonnance.
+- Courbe d'évolution de l'EVA.
+- Photos chiffrées (pas dans la pellicule).
+- Rappels : prochain RDV, réévaluation, ordonnance bientôt terminée.
+- Export PDF / impression du dossier.
+- Verrouillage automatique, sauvegarde et restauration chiffrées.
