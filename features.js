@@ -155,21 +155,34 @@ function pickExercises(p, g, done) {
   const have = new Set(g.items.map((x) => x.ex).filter(Boolean));
   const m = modal(`<div class="sheet"><h3>Bibliothèque d’exercices</h3>
     <input class="search inp" type="search" placeholder="Rechercher (squat, élastique…)" id="exq">
+    <select class="inp" id="expa" style="margin-top:8px"><option value="">Toutes les pathologies</option>${EX_REGIONS.filter(([k]) => PATHOS.some((x) => x.r === k)).map(([k, l]) => `<optgroup label="${esc(l)}">${PATHOS.filter((x) => x.r === k).map((x) => `<option value="${x.id}">${esc(x.l)}</option>`).join('')}</optgroup>`).join('')}</select>
     <div class="chips" id="exr" style="margin:8px 0 10px"><button data-v="">Tous</button>${EX_REGIONS.map(([k, l]) => `<button data-v="${k}">${esc(l)}</button>`).join('')}</div>
     <div id="exl"></div>
     <div class="sheet-foot row"><button class="btn ghost" id="exc">Annuler</button><button class="btn" id="exa">Ajouter</button></div></div>`);
+  let patho = '';
+  const row = (x) => `<button class="item exsel${sel.has(x.id) ? ' on' : ''}" data-x="${x.id}">
+      <span class="tick">${sel.has(x.id) ? '✓' : ''}</span><div class="main"><div class="t">${esc(x.n)}</div><div class="s">${esc(x.d)} · ${esc(x.f)}${have.has(x.id) ? ' · déjà dans le programme' : ''}</div></div></button>`;
   const paint = () => {
+    $('#exr', m).hidden = !!patho;
+    if (patho) {
+      const pa = PATHO(patho);
+      $('#exl', m).innerHTML = (pa.note ? `<p class="small muted">${esc(pa.note)}</p>` : '') + pa.phases.map(([t, ids], i) => `<h2 class="sec-title">${esc(t)} <button type="button" class="linkbtn" data-all="${i}">tout cocher</button></h2>
+        <div class="list">${ids.map(EXO).filter(Boolean).map(row).join('')}</div>`).join('');
+      $('#exa', m).textContent = sel.size ? `Ajouter (${sel.size})` : 'Ajouter';
+      return;
+    }
     $$('#exr button', m).forEach((b) => b.classList.toggle('on', b.dataset.v === region));
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
     const items = EXERCISES.filter((x) => (!region || x.r === region) && words.every((w) => (x.n + ' ' + x.c).toLowerCase().includes(w)));
-    $('#exl', m).innerHTML = items.length ? `<div class="list">${items.map((x) => `<button class="item exsel${sel.has(x.id) ? ' on' : ''}" data-x="${x.id}">
-      <span class="tick">${sel.has(x.id) ? '✓' : ''}</span><div class="main"><div class="t">${esc(x.n)}</div><div class="s">${esc(x.d)} · ${esc(x.f)}${have.has(x.id) ? ' · déjà dans le programme' : ''}</div></div></button>`).join('')}</div>`
+    $('#exl', m).innerHTML = items.length ? `<div class="list">${items.map(row).join('')}</div>`
       : '<div class="empty">Aucun exercice trouvé.</div>';
     $('#exa', m).textContent = sel.size ? `Ajouter (${sel.size})` : 'Ajouter';
   };
   paint();
   $('#exq', m).addEventListener('input', (e) => { q = e.target.value; paint(); });
   $('#exr', m).addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { region = b.dataset.v; paint(); } });
+  $('#expa', m).addEventListener('change', (e) => { patho = e.target.value; paint(); });
+  $('#exl', m).addEventListener('click', (e) => { const all = e.target.closest('[data-all]'); if (all) { PATHO(patho).phases[+all.dataset.all][1].forEach((id) => sel.add(id)); return paint(); } });
   $('#exl', m).addEventListener('click', (e) => { const b = e.target.closest('[data-x]'); if (!b) return; sel.has(b.dataset.x) ? sel.delete(b.dataset.x) : sel.add(b.dataset.x); paint(); });
   $('#exc', m).onclick = closeModal;
   $('#exa', m).onclick = () => {
@@ -580,4 +593,100 @@ function fillQuestionnaire(p, b, q) {
     touch(p); closeModal(); render(); toast(`${q.nom.split(' (')[0]} ajouté au bilan`);
   };
   update();
+}
+
+/* =====================================================================
+   7. Bibliothèque d'exercices (par pathologie ou par région)
+   ===================================================================== */
+const exRegionLabel = (r) => (EX_REGIONS.find((x) => x[0] === r) || ['', ''])[1];
+function exRowHTML(x, extra = '') {
+  return `<button class="item" data-ex="${x.id}"><div class="main"><div class="t">${esc(x.n)}</div><div class="s">${esc(x.d)} · ${esc(x.f)}${extra}</div></div><span class="chev">›</span></button>`;
+}
+function viewExos(mode, arg) {
+  ui.exq = ui.exq || '';
+  let body = '', title = 'Exercices', back = '#/';
+  if (mode === 'p' && PATHO(arg)) {
+    const pa = PATHO(arg); title = pa.l; back = '#/exos';
+    body = `${pa.note ? `<div class="banner"><b>À savoir</b>${esc(pa.note)}</div>` : ''}
+      ${pa.phases.map(([t, ids], i) => `<h2 class="sec-title">${esc(t)}</h2><div class="list">${ids.map((id) => EXO(id)).filter(Boolean).map((x) => exRowHTML(x)).join('')}</div>
+        <button class="btn small ghost" data-phase="${i}" style="margin:-4px 0 8px">＋ Ajouter cette étape au programme d’un patient</button>`).join('')}
+      <p class="small muted">Proposition indicative à adapter au patient. Touchez un exercice pour le détail.</p>`;
+  } else if (mode === 'r' && arg) {
+    title = exRegionLabel(arg) || 'Exercices'; back = '#/exos/r';
+    body = `<div class="list">${EXERCISES.filter((x) => x.r === arg).map((x) => exRowHTML(x)).join('')}</div>`;
+  } else {
+    const byRegion = mode === 'r';
+    body = `<input class="search" type="search" placeholder="Rechercher un exercice ou une pathologie" id="exsearch" value="${esc(ui.exq)}">
+      <div class="seg"><button data-mode="p" class="${byRegion ? '' : 'on'}">Par pathologie</button><button data-mode="r" class="${byRegion ? 'on' : ''}">Par région</button></div>
+      <div id="exres"></div>`;
+  }
+  const html = `${bar({ title, back })}<div class="wrap">${body}</div>`;
+  return {
+    html,
+    mount(r) {
+      $$('[data-mode]', r).forEach((b) => b.addEventListener('click', () => go(b.dataset.mode === 'r' ? '#/exos/r' : '#/exos')));
+      const res = $('#exres', r);
+      if (res) {
+        const paint = () => {
+          const words = ui.exq.toLowerCase().split(/\s+/).filter(Boolean);
+          if (words.length) {
+            const pa = PATHOS.filter((x) => words.every((w) => (x.l + ' ' + exRegionLabel(x.r)).toLowerCase().includes(w)));
+            const ex = EXERCISES.filter((x) => words.every((w) => (x.n + ' ' + x.c + ' ' + exRegionLabel(x.r)).toLowerCase().includes(w)));
+            res.innerHTML = (pa.length ? `<h2 class="sec-title">Pathologies</h2><div class="list">${pa.map((x) => `<a class="item" href="#/exos/p/${x.id}"><div class="main"><div class="t">${esc(x.l)}</div><div class="s">${esc(exRegionLabel(x.r))}</div></div><span class="chev">›</span></a>`).join('')}</div>` : '') +
+              (ex.length ? `<h2 class="sec-title">Exercices (${ex.length})</h2><div class="list">${ex.map((x) => exRowHTML(x, ' · ' + esc(exRegionLabel(x.r)))).join('')}</div>` : '') ||
+              '<div class="empty">Aucun résultat.</div>';
+          } else if (mode === 'r') {
+            res.innerHTML = `<div class="list">${EX_REGIONS.map(([k, l]) => `<a class="item" href="#/exos/r/${k}"><div class="main"><div class="t">${esc(l)}</div><div class="s">${EXERCISES.filter((x) => x.r === k).length} exercices</div></div><span class="chev">›</span></a>`).join('')}</div>`;
+          } else {
+            res.innerHTML = EX_REGIONS.filter(([k]) => PATHOS.some((x) => x.r === k)).map(([k, l]) => `<h2 class="sec-title">${esc(l)}</h2><div class="list">${PATHOS.filter((x) => x.r === k).map((x) => `<a class="item" href="#/exos/p/${x.id}"><div class="main"><div class="t">${esc(x.l)}</div><div class="s">${x.phases.reduce((n, [, ids]) => n + ids.length, 0)} exercices · ${x.phases.length} étapes</div></div><span class="chev">›</span></a>`).join('')}</div>`).join('');
+          }
+        };
+        paint();
+        $('#exsearch', r).addEventListener('input', (e) => { ui.exq = e.target.value; paint(); });
+      }
+      $('.wrap', r).addEventListener('click', (e) => {
+        const b = e.target.closest('[data-ex]'); if (b) return exDetail(EXO(b.dataset.ex));
+        const ph = e.target.closest('[data-phase]');
+        if (ph) { const pa = PATHO(arg), [t, ids] = pa.phases[+ph.dataset.phase]; addToPatientProgram(ids, `${pa.l} – ${t}`); }
+      });
+    },
+  };
+}
+function exDetail(x) {
+  const pas = pathosOf(x.id);
+  const m = modal(`<div class="sheet tpl"><h3>${esc(x.n)}</h3><p class="muted" style="margin-top:-6px">${esc(exRegionLabel(x.r))} · ${esc(x.d)} · ${esc(x.f)}</p>
+    <h4>Consigne pour le patient</h4><div class="pre">${esc(x.c)}</div>
+    ${x.evo ? `<h4>Évolution</h4><div class="pre">${esc(x.evo)}</div>` : ''}
+    ${x.prec ? `<h4>Précaution</h4><div class="pre">${esc(x.prec)}</div>` : ''}
+    ${pas.length ? `<h4>Utilisé pour</h4><div class="chips">${pas.map((p) => `<a class="chip-link" href="#/exos/p/${p.id}">${esc(p.l)}</a>`).join('')}</div>` : ''}
+    <div class="row" style="margin-top:14px"><button class="btn ghost" id="xclose">Fermer</button><button class="btn" id="xadd">Ajouter au programme…</button></div></div>`);
+  $('#xclose', m).onclick = closeModal;
+  $$('.chip-link', m).forEach((a) => a.addEventListener('click', closeModal));
+  $('#xadd', m).onclick = () => addToPatientProgram([x.id], x.n);
+}
+function addToPatientProgram(ids, label) {
+  let q = '';
+  const m = modal(`<div class="sheet"><h3>Ajouter au programme de…</h3><p class="small muted" style="margin-top:-4px">${esc(label)}</p>
+    <input class="search inp" type="search" placeholder="Rechercher un patient" id="pp">
+    <div id="ppl"></div><button class="btn ghost block" id="ppc" style="margin-top:8px">Annuler</button></div>`);
+  const paint = () => {
+    const w = q.toLowerCase();
+    const list = S.patients.filter((p) => !p.archived && (!w || fullName(p).toLowerCase().includes(w))).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+    $('#ppl', m).innerHTML = list.length ? `<div class="list">${list.map((p) => `<button class="item" data-p="${p.id}"><div class="avatar">${esc(initials(p).toUpperCase())}</div><div class="main"><div class="t">${esc(fullName(p))}</div><div class="s">${(p.programmes || []).length ? 'Ajout au dernier programme' : 'Nouveau programme'}</div></div></button>`).join('')}</div>` : '<div class="empty">Aucun patient en cours.</div>';
+  };
+  paint();
+  $('#pp', m).addEventListener('input', (e) => { q = e.target.value; paint(); });
+  $('#ppc', m).onclick = closeModal;
+  $('#ppl', m).addEventListener('click', (e) => {
+    const b = e.target.closest('[data-p]'); if (!b) return;
+    const p = P(b.dataset.p);
+    p.programmes = p.programmes || [];
+    let g = [...p.programmes].sort((a, c) => c.date.localeCompare(a.date))[0];
+    if (!g) { g = { id: uid(), date: today(), titre: 'Programme d’exercices', items: [], note: EX_DEFAULT_NOTE }; p.programmes.push(g); }
+    const have = new Set(g.items.map((x) => x.ex));
+    const add = ids.map(EXO).filter((x) => x && !have.has(x.id));
+    add.forEach((x) => g.items.push({ ex: x.id, n: x.n, d: x.d, f: x.f, c: x.c }));
+    touch(p); closeModal();
+    toast(add.length ? `${add.length} exercice(s) ajouté(s) au programme de ${fullName(p)}` : 'Déjà dans le programme');
+  });
 }

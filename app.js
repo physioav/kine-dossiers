@@ -54,6 +54,7 @@ function unb64(str) {
 }
 
 const ICONS = {
+  dumbbell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></svg>',
   book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>',
   back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>',
   gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
@@ -561,6 +562,7 @@ function render() {
   } else if (a === 'new') view = viewNew();
   else if (a === 'settings') view = viewSettings();
   else if (a === 'tests') view = viewTests(id);
+  else if (a === 'exos') view = viewExos(id, b);
   else view = viewHome();
   const app = $('#app');
   app.innerHTML = view.html;
@@ -606,7 +608,7 @@ function viewHome() {
   const sinceBackup = S.settings.lastBackup ? Math.floor((Date.now() - S.settings.lastBackup) / DAY) : null;
   const needBackup = S.patients.length > 0 && (sinceBackup === null || sinceBackup >= 7);
 
-  const html = `${bar({ title: 'Mes patients', big: true, right: `<a class="icon-btn" href="#/tests" aria-label="Guide des tests">${ICONS.book}</a><button class="icon-btn" data-act="lock" aria-label="Verrouiller">${ICONS.lock}</button><a class="icon-btn" href="#/settings" aria-label="Réglages">${ICONS.gear}</a>` })}
+  const html = `${bar({ title: 'Mes patients', big: true, right: `<a class="icon-btn" href="#/exos" aria-label="Bibliothèque d’exercices">${ICONS.dumbbell}</a><a class="icon-btn" href="#/tests" aria-label="Guide des tests">${ICONS.book}</a><button class="icon-btn" data-act="lock" aria-label="Verrouiller">${ICONS.lock}</button><a class="icon-btn" href="#/settings" aria-label="Réglages">${ICONS.gear}</a>` })}
   <div class="wrap">
     ${needBackup ? `<a class="banner warn" href="#/settings" style="display:block;text-decoration:none"><b>Pensez à sauvegarder</b>${sinceBackup === null ? 'Aucune sauvegarde pour l’instant.' : `Dernière sauvegarde il y a ${sinceBackup} jours.`} Touchez ici.</a>` : ''}
     ${alerts.length ? `<h2 class="sec-title">À venir</h2><div class="list">${alerts.map((a) => `

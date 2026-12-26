@@ -1,7 +1,7 @@
 /* Service worker : met l'application en cache pour qu'elle fonctionne hors connexion.
    Aucune donnée patient ne passe par ici (elles sont dans IndexedDB, chiffrées). */
-const VERSION = 'kine-v5';
-const FILES = ['./', 'index.html', 'data.js', 'data2.js', 'app.js', 'features.js', 'style.css', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
+const VERSION = 'kine-v6';
+const FILES = ['./', 'index.html', 'data.js', 'data2.js', 'data3.js', 'app.js', 'features.js', 'style.css', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));

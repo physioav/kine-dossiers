@@ -74,7 +74,6 @@ const EXERCISES = [
   { id: 'tandem', r: 'general', n: 'Marche talon-pointe', c: 'Près d’un appui, marchez en posant un pied juste devant l’autre (talon contre orteils).', d: '3 × 10 pas', f: '1 fois par jour' },
   { id: 'talons-pointes', r: 'general', n: 'Marche sur les talons puis sur les pointes', c: 'Près d’un appui, marchez 10 pas sur les talons puis 10 pas sur les pointes.', d: '2 × 10 pas', f: '1 fois par jour' },
   { id: 'releve-sol', r: 'general', n: 'Se relever du sol', c: 'Tournez-vous sur le côté, mettez-vous à quatre pattes, approchez-vous d’une chaise, posez un pied au sol puis relevez-vous en vous aidant de la chaise.', d: '2 fois', f: '2 fois par semaine' },
-  { id: 'respiration', r: 'general', n: 'Respiration abdominale', c: 'Allongé ou assis, une main sur le ventre. Inspirez par le nez en gonflant le ventre, expirez lentement par la bouche.', d: '5 min', f: '1 à 2 fois par jour' },
 ];
 const EX_REGIONS = [['genou', 'Genou'], ['hanche', 'Hanche'], ['cheville', 'Cheville / pied'], ['lombaire', 'Lombaire'], ['cervical', 'Cervical'], ['epaule', 'Épaule'], ['coude', 'Coude'], ['poignet', 'Poignet / main'], ['general', 'Équilibre / général']];
 const EX_DEFAULT_NOTE = 'Faites les exercices dans une douleur acceptable (pas plus de 3 à 4 sur 10 pendant l’exercice). La douleur doit être revenue à son niveau habituel le lendemain matin ; sinon, diminuez et parlez-m’en à la prochaine séance.';

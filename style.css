@@ -321,3 +321,7 @@ details.sec > .body.rt-info { margin: 0 14px 14px; }
   .print-head { display: block; }
   .cmp { break-inside: avoid; }
 }
+
+/* bibliothèque d'exercices */
+.chip-link { display: inline-block; border: 1px solid var(--line); background: var(--input); border-radius: 99px; padding: 6px 12px; font-size: 14px; text-decoration: none; color: var(--primary); }
+.linkbtn { border: 0; background: none; color: var(--primary); font-size: 12px; font-weight: 600; text-transform: none; letter-spacing: 0; cursor: pointer; padding: 0 0 0 6px; }
