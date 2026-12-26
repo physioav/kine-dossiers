@@ -54,6 +54,7 @@ function unb64(str) {
 }
 
 const ICONS = {
+  search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
   dumbbell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></svg>',
   book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>',
   back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>',
@@ -512,6 +513,7 @@ function afterUnlock() {
   ui.lastRoute = '';
   if (!location.hash || location.hash === '#') location.hash = '#/';
   render();
+  setTimeout(backupNag, 400);
 }
 async function lock() {
   if (!KEY) return;
@@ -563,6 +565,7 @@ function render() {
   else if (a === 'settings') view = viewSettings();
   else if (a === 'tests') view = viewTests(id);
   else if (a === 'exos') view = viewExos(id, b);
+  else if (a === 'search') view = viewSearch();
   else view = viewHome();
   const app = $('#app');
   app.innerHTML = view.html;
@@ -595,7 +598,7 @@ function homeList() {
   const q = ui.q.trim().toLowerCase();
   return S.patients
     .filter((p) => (ui.filter === 'archives' ? p.archived : !p.archived))
-    .filter((p) => !q || [p.nom, p.prenom, p.motif, p.tel].join(' ').toLowerCase().includes(q))
+    .filter((p) => !q || fold([p.nom, p.prenom, p.motif, p.tel].join(' ')).includes(fold(q)))
     .sort((x, y) => {
       const lx = Math.max(x.updatedAt || 0, Date.parse((lastSeance(x) || {}).date || 0) || 0);
       const ly = Math.max(y.updatedAt || 0, Date.parse((lastSeance(y) || {}).date || 0) || 0);
@@ -605,12 +608,10 @@ function homeList() {
 function viewHome() {
   const list = homeList();
   const alerts = S.patients.flatMap((p) => alertsFor(p).map((a) => ({ ...a, p }))).sort((x, y) => x.d - y.d);
-  const sinceBackup = S.settings.lastBackup ? Math.floor((Date.now() - S.settings.lastBackup) / DAY) : null;
-  const needBackup = S.patients.length > 0 && (sinceBackup === null || sinceBackup >= 7);
 
-  const html = `${bar({ title: 'Mes patients', big: true, right: `<a class="icon-btn" href="#/exos" aria-label="Bibliothèque d’exercices">${ICONS.dumbbell}</a><a class="icon-btn" href="#/tests" aria-label="Guide des tests">${ICONS.book}</a><button class="icon-btn" data-act="lock" aria-label="Verrouiller">${ICONS.lock}</button><a class="icon-btn" href="#/settings" aria-label="Réglages">${ICONS.gear}</a>` })}
+  const html = `${bar({ title: 'Mes patients', big: true, right: `<a class="icon-btn" href="#/search" aria-label="Rechercher partout">${ICONS.search}</a><a class="icon-btn" href="#/exos" aria-label="Bibliothèque d’exercices">${ICONS.dumbbell}</a><a class="icon-btn" href="#/tests" aria-label="Guide des tests">${ICONS.book}</a><button class="icon-btn" data-act="lock" aria-label="Verrouiller">${ICONS.lock}</button><a class="icon-btn" href="#/settings" aria-label="Réglages">${ICONS.gear}</a>` })}
   <div class="wrap">
-    ${needBackup ? `<a class="banner warn" href="#/settings" style="display:block;text-decoration:none"><b>Pensez à sauvegarder</b>${sinceBackup === null ? 'Aucune sauvegarde pour l’instant.' : `Dernière sauvegarde il y a ${sinceBackup} jours.`} Touchez ici.</a>` : ''}
+    ${backupBannerHTML()}
     ${alerts.length ? `<h2 class="sec-title">À venir</h2><div class="list">${alerts.map((a) => `
       <a class="item" href="#/p/${a.p.id}"><div class="main"><div class="t">${esc(fullName(a.p))}</div><div class="s">${esc(a.text)}</div></div>
       <span class="badge${a.warn ? ' warn' : ''}">${a.type === 'rdv' ? 'RDV' : a.type === 'ordo' ? 'Ordonnance' : 'Bilan'}</span></a>`).join('')}</div>` : ''}
@@ -618,12 +619,15 @@ function viewHome() {
     <div class="seg"><button data-filter="actifs" class="${ui.filter === 'actifs' ? 'on' : ''}">En cours (${S.patients.filter((p) => !p.archived).length})</button>
       <button data-filter="archives" class="${ui.filter === 'archives' ? 'on' : ''}">Archivés (${S.patients.filter((p) => p.archived).length})</button></div>
     <div id="plist">${listHTML(list)}</div>
+    <div id="deep">${homeDeepSearchHTML(ui.q)}</div>
   </div>
   <a class="btn fab" href="#/new">${ICONS.plus.replace('<svg', '<svg width="20" height="20"')} Nouveau patient</a>`;
   return {
     html,
     mount(r) {
-      $('#q', r).addEventListener('input', (e) => { ui.q = e.target.value; $('#plist', r).innerHTML = listHTML(homeList()); });
+      $('#q', r).addEventListener('input', (e) => { ui.q = e.target.value; $('#plist', r).innerHTML = listHTML(homeList()); $('#deep', r).innerHTML = homeDeepSearchHTML(ui.q); });
+      $('#deep', r).addEventListener('click', (e) => { if (e.target.closest('#deepS')) ui.sq = ui.q; });
+      const bk = $('[data-bk]', r); if (bk) bk.addEventListener('click', (e) => { e.preventDefault(); startBackup(); });
       $$('[data-filter]', r).forEach((b) => b.addEventListener('click', () => { ui.filter = b.dataset.filter; render(); }));
       $('[data-act="lock"]', r).addEventListener('click', lock);
     },
@@ -1293,7 +1297,7 @@ function viewSettings() {
     <h2 class="sec-title">Sauvegarde</h2>
     <div class="card">
       <p class="small" style="margin-top:0">Vos données ne sont stockées que sur cet iPhone. Si vous le perdez ou effacez l’app, elles sont perdues : sauvegardez régulièrement dans <b>Fichiers → iCloud Drive</b>.</p>
-      <p class="small muted">Dernière sauvegarde : <b>${esc(last)}</b> · ${S.patients.length} patient(s), ${nPhotos} photo(s).</p>
+      <p class="small muted">Dernière sauvegarde : <b>${esc(last)}</b> · ${S.patients.length} patient(s), ${nPhotos} photo(s).${backupStatus().changed ? ` <b>${backupStatus().changed} dossier(s) modifié(s) depuis.</b>` : ''}</p>
       <div id="bkzone"><button class="btn block" id="mkBk">Créer une sauvegarde</button></div>
       <p class="small muted">Le fichier est chiffré avec votre code actuel : gardez-le en mémoire pour pouvoir le restaurer.</p>
       <label class="btn ghost block">Restaurer une sauvegarde<input type="file" id="restore" accept=".kine,application/octet-stream,application/json,*/*" hidden></label>

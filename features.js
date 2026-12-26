@@ -735,3 +735,157 @@ function appearanceMount(r) {
   }));
   $$('#thMode button', r).forEach((b) => b.addEventListener('click', () => { applyTheme(null, b.dataset.m); paintMode(); }));
 }
+
+/* =====================================================================
+   9. Recherche dans tous les dossiers
+   ===================================================================== */
+const fold = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+let LABELS = null;
+function searchLabels() {
+  if (LABELS) return LABELS;
+  const pat = {}, bil = {}, sea = {};
+  PATIENT_FORM.forEach((s) => s.f.forEach((f) => { pat[f.k] = f.l; }));
+  BILAN_FORM.forEach((s) => s.f.forEach((f) => { bil[f.k] = `${s.t} · ${f.l}`; }));
+  SEANCE_FORM.forEach((f) => { sea[f.k] = f.l; });
+  Object.assign(bil, { region: 'Région', cote: 'Côté', rtests: 'Tests de la région', rmes: 'Mesures de la région', scores: 'Scores' });
+  return (LABELS = { pat, bil, sea });
+}
+/** Aplatit une valeur (texte, tableau de lignes, objet) en morceaux de texte. */
+function textsOf(v, out = []) {
+  if (v == null) return out;
+  if (typeof v === 'string') { if (v.trim()) out.push(v.trim()); }
+  else if (typeof v === 'number') { /* chiffres seuls : ignorés */ }
+  else if (Array.isArray(v)) v.forEach((x) => textsOf(x, out));
+  else if (typeof v === 'object') {
+    const row = Object.entries(v).filter(([k, x]) => k !== 'id' && typeof x === 'string' && x.trim()).map(([, x]) => x.trim());
+    if (row.length) out.push(row.join(' · '));
+    Object.entries(v).forEach(([k, x]) => { if (k !== 'id' && typeof x === 'object') textsOf(x, out); });
+  }
+  return out;
+}
+function snippet(text, words) {
+  const f = fold(text);
+  let i = Math.min(...words.map((w) => f.indexOf(w)).filter((x) => x >= 0));
+  if (!isFinite(i)) i = 0;
+  const a = Math.max(0, i - 45), b = Math.min(text.length, i + 110);
+  let s = (a ? '…' : '') + text.slice(a, b) + (b < text.length ? '…' : '');
+  s = esc(s);
+  // surligne (sur le texte échappé, en ignorant les accents)
+  const fs = fold(s);
+  const marks = [];
+  words.forEach((w) => { let k = fs.indexOf(w); while (k >= 0) { marks.push([k, k + w.length]); k = fs.indexOf(w, k + w.length); } });
+  marks.sort((x, y) => y[0] - x[0]).forEach(([x, y]) => { s = s.slice(0, x) + '<mark>' + s.slice(x, y) + '</mark>' + s.slice(y); });
+  return s;
+}
+function searchAll(q) {
+  const words = fold(q).split(/\s+/).filter((w) => w.length > 1);
+  if (!words.length) return { words, groups: [], n: 0 };
+  const L = searchLabels(), groups = [];
+  let n = 0;
+  for (const p of S.patients) {
+    const hits = [];
+    const test = (where, href, text, sort = '') => {
+      const f = fold(text);
+      if (words.every((w) => f.includes(w))) hits.push({ where, href, text, sort });
+    };
+    const base = `#/p/${p.id}`;
+    test('Nom', base, fullName(p));
+    for (const [k, v] of Object.entries(p)) {
+      if (typeof v === 'string' && L.pat[k] && !['nom', 'prenom', 'naissance', 'dateOrdonnance', 'prochainRdv', 'reevaluation'].includes(k)) test(L.pat[k], base + '/infos', v);
+    }
+    test('À retenir', base, p.retenir || '');
+    for (const b of p.bilans || []) {
+      const title = `Bilan ${String(b.type || '').toLowerCase()} du ${fmtDate(b.date)}`;
+      for (const [k, v] of Object.entries(b.values || {})) {
+        if (k === 'bodychart') continue;
+        const label = k === 'region' ? 'Région' : L.bil[k] || '';
+        if (k === 'region' && REGION(v)) { test(`${title} · Région`, `${base}/b/${b.id}`, REGION(v).l, b.date); continue; }
+        textsOf(v).forEach((t) => test(`${title}${label ? ' · ' + label : ''}`, `${base}/b/${b.id}`, t, b.date));
+      }
+    }
+    for (const s of p.seances || []) {
+      for (const f of SEANCE_FORM) if (typeof s[f.k] === 'string') test(`Séance du ${fmtDate(s.date)} · ${f.l}`, `${base}/s/${s.id}`, s[f.k], s.date);
+    }
+    for (const g of p.programmes || []) {
+      textsOf([g.titre, g.note, ...(g.items || []).map((x) => [x.n, x.c].join(' · '))]).forEach((t) => test(`Programme du ${fmtDate(g.date)}`, `${base}/prog/${g.id}`, t, g.date));
+    }
+    for (const c of p.courriers || []) test(`Courrier du ${fmtDate(c.date)}`, `${base}/cr/${c.id}`, c.text || c.texte || '', c.date);
+    for (const ph of p.photos || []) test(`Photo du ${fmtDate(ph.date)}`, `${base}/photos`, ph.legende || ph.note || ph.caption || '', ph.date);
+    // une seule ligne par endroit + texte
+    const seen = new Set();
+    const uniq = hits.filter((h) => { const k = h.href + h.where + h.text; if (seen.has(k)) return false; seen.add(k); return true; });
+    if (uniq.length) {
+      uniq.sort((x, y) => String(y.sort).localeCompare(String(x.sort)));
+      groups.push({ p, hits: uniq }); n += uniq.length;
+    }
+  }
+  groups.sort((x, y) => (x.p.archived - y.p.archived) || ((y.p.updatedAt || 0) - (x.p.updatedAt || 0)));
+  return { words, groups, n };
+}
+function searchResultsHTML(res) {
+  if (!res.words.length) return '<p class="small muted">Tapez au moins 2 lettres. Plusieurs mots : ils doivent tous apparaître dans le même champ. Les accents sont ignorés.</p>';
+  if (!res.groups.length) return '<div class="empty">Aucun résultat.</div>';
+  return `<p class="small muted">${res.n} résultat(s) dans ${res.groups.length} dossier(s).</p>` + res.groups.map(({ p, hits }) => `
+    <h2 class="sec-title">${esc(fullName(p))}${p.archived ? ' · archivé' : ''}</h2>
+    <div class="list">${hits.slice(0, 30).map((h) => `<a class="item" href="${h.href}"><div class="main"><div class="s srch-w">${esc(h.where)}</div><div class="srch-t">${snippet(h.text, res.words)}</div></div><span class="chev">›</span></a>`).join('')}
+    ${hits.length > 30 ? `<div class="item small muted">… et ${hits.length - 30} autre(s)</div>` : ''}</div>`).join('');
+}
+function viewSearch() {
+  ui.sq = ui.sq ?? ui.q ?? '';
+  const html = `${bar({ title: 'Rechercher partout', back: '#/' })}<div class="wrap">
+    <input class="search" type="search" id="sq" placeholder="Mot à chercher (notes, bilans, séances…)" value="${esc(ui.sq)}" autocomplete="off">
+    <div id="sres">${searchResultsHTML(searchAll(ui.sq))}</div></div>`;
+  return {
+    html,
+    mount(r) {
+      const inp = $('#sq', r);
+      let t = 0;
+      inp.addEventListener('input', () => { ui.sq = inp.value; clearTimeout(t); t = setTimeout(() => { $('#sres', r).innerHTML = searchResultsHTML(searchAll(ui.sq)); }, 150); });
+      if (!ui.sq) setTimeout(() => inp.focus(), 50);
+    },
+  };
+}
+/** Lien « chercher partout » sous la liste de l'accueil. */
+function homeDeepSearchHTML(q) {
+  const res = searchAll(q || '');
+  if (!res.words.length) return '';
+  return `<a class="btn ghost block" href="#/search" id="deepS" style="margin-bottom:12px">🔎 Chercher « ${esc(q.trim())} » dans les notes, bilans et séances (${res.n})</a>`;
+}
+
+/* =====================================================================
+   10. Rappel de sauvegarde
+   ===================================================================== */
+function backupStatus() {
+  const st = S.settings, last = st.lastBackup || 0;
+  const days = last ? Math.floor((Date.now() - last) / 86400000) : null;
+  const changed = S.patients.filter((p) => (p.updatedAt || p.createdAt || 0) > last).length;
+  let level = 0;
+  if (S.patients.length && changed) {
+    if (days === null || days >= 7 || changed >= 10) level = 2;
+    else if (days >= 3 || changed >= 5) level = 1;
+  }
+  const when = days === null ? 'Aucune sauvegarde pour l’instant.' : days === 0 ? 'Dernière sauvegarde aujourd’hui.' : `Dernière sauvegarde il y a ${days} jour${days > 1 ? 's' : ''}.`;
+  const pl = changed > 1 ? 's' : '';
+  const text = days === null ? `Aucune sauvegarde pour l’instant (${changed} dossier${pl} à protéger).` : `${when} ${changed} dossier${pl} modifié${pl} depuis.`;
+  return { days, changed, level, text };
+}
+function backupBannerHTML() {
+  const b = backupStatus();
+  if (!b.level) return '';
+  return `<a class="banner ${b.level === 2 ? 'danger' : 'warn'}" href="#/settings" data-bk="1" style="display:block;text-decoration:none">
+    <b>${b.level === 2 ? '⚠️ Sauvegarde recommandée' : 'Pensez à sauvegarder'}</b>${esc(b.text)} ${b.level === 2 ? 'En cas de perte ou de panne de l’iPhone, ces données seraient perdues.' : ''} Touchez ici.</a>`;
+}
+function startBackup() {
+  go('#/settings');
+  setTimeout(() => { const b = $('#mkBk'); if (b) { b.scrollIntoView({ block: 'center' }); b.click(); } }, 250);
+}
+function backupNag() {
+  const b = backupStatus();
+  if (b.level < 2 || S.settings.backupSnooze === today()) return;
+  const m = modal(`<div class="sheet"><h3>⚠️ Sauvegarde recommandée</h3>
+    <p>${esc(b.text)}</p>
+    <p class="small muted">Vos dossiers ne sont que sur cet iPhone. Une sauvegarde prend quelques secondes : choisissez ensuite « Enregistrer dans Fichiers » puis iCloud Drive.</p>
+    <div class="row" style="margin-top:12px"><button class="btn ghost" id="bkLater">Demain</button><button class="btn" id="bkNow">Sauvegarder</button></div></div>`);
+  $('#bkLater', m).onclick = () => { S.settings.backupSnooze = today(); markDirty(); closeModal(); };
+  $('#bkNow', m).onclick = () => { closeModal(); startBackup(); };
+}

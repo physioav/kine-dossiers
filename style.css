@@ -539,3 +539,10 @@ html[data-theme=graphite] .sec-title, html[data-theme=graphite] .card h2 { lette
 .th .pv b { display: block; margin: 7px 8px 0; height: 14px; border-radius: 4px; }
 .th .pv u { display: block; margin: 6px 8px 0; height: 14px; width: 50%; border-radius: 99px; }
 @media print { html[data-theme][data-theme] { --bg: #fff; --card: #fff; --text: #111; --muted: #555; --line: #ccc; --input: #fff; --card-shadow: none; --card-border: transparent; color-scheme: light; } }
+
+/* recherche globale */
+.item .s.srch-w { font-size: 12px; color: var(--muted); margin-bottom: 2px; white-space: normal; overflow: visible; }
+.srch-t { font-size: 15px; line-height: 1.35; word-break: break-word; }
+.srch-t mark { background: color-mix(in srgb, var(--primary) 25%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
+.banner.danger { background: color-mix(in srgb, var(--danger) 12%, var(--card)); border: 1px solid color-mix(in srgb, var(--danger) 45%, transparent); color: var(--text); }
+.banner.danger b { color: var(--danger); }
