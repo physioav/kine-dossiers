@@ -720,7 +720,7 @@ function syncThemeColor() {
 window.matchMedia && matchMedia('(prefers-color-scheme: dark)').addEventListener('change', syncThemeColor);
 document.addEventListener('DOMContentLoaded', syncThemeColor);
 function appearanceHTML() {
-  const t = document.documentElement.dataset.theme || 'lagon', md = document.documentElement.dataset.mode || '';
+  const t = document.documentElement.dataset.theme || 'sauge', md = document.documentElement.dataset.mode || '';
   return `<h2 class="sec-title">Apparence</h2><div class="card">
     <div class="themes">${THEMES.map(([k, l, bg, card, pr, bar]) => `<button class="th${k === t ? ' on' : ''}" data-th="${k}">
       <span class="pv" style="background:${bg}"><i style="background:${bar};${bar === bg ? 'border-bottom:1px solid #0001' : ''}"></i><b style="background:${card};box-shadow:0 0 0 1px #0000000d"></b><u style="background:${pr}"></u></span>${l}</button>`).join('')}</div>

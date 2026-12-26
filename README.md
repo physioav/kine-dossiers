@@ -22,7 +22,7 @@ Application web personnelle pour iPhone : dossiers patients, bilan kiné complet
 - Bilans intermédiaire et final en copiant le précédent.
 - Notes de séance (EVA début / fin, soins, consignes, à prévoir) avec numérotation par rapport à l'ordonnance.
 - **Modèles de séances par phase** (LCA, entorse de cheville, lombalgie, cervicalgie, coiffe, capsulite, PTG, PTH, épicondylalgie, Achille, fémoro-patellaire, prévention des chutes) : objectifs, soins, consignes, critères de passage et évolutions proposées, avec un bouton « Passer à la phase suivante ». Possibilité d'enregistrer ses propres modèles.
-- **Apparence** (Réglages) : 5 thèmes (Lagon, Cabinet, Sauge, Corail, Graphite) et mode Auto / Clair / Sombre.
+- **Apparence** (Réglages) : 5 thèmes (Sauge par défaut, Lagon, Cabinet, Corail, Graphite) et mode Auto / Clair / Sombre.
 - **Bibliothèque d'exercices** (icône haltère sur l'accueil) : environ 150 exercices, classés par région ou par pathologie (33 pathologies courantes, avec les exercices proposés à chaque étape), avec consignes, évolution et précautions.
 - **Programme d'exercices** : exercices choisis dans la bibliothèque (par région ou par pathologie), dosage et consignes modifiables, envoi au patient (SMS, WhatsApp, mail) ou PDF avec cases à cocher.
 - **Comparaison de deux bilans** : EVA, amplitudes, testing, tests, scores et mesures, avec l'évolution chiffrée.
