@@ -440,7 +440,7 @@ function addQuickPhrases(root, onChange) {
    Réglages complémentaires : coordonnées, phrases rapides
    ===================================================================== */
 function settingsExtraHTML() {
-  return `<h2 class="sec-title">Mes coordonnées (courriers, programmes)</h2>
+  return appearanceHTML() + `<h2 class="sec-title">Mes coordonnées (courriers, programmes)</h2>
     <div class="card" id="meCard">
       <label class="fld"><span>Nom et prénom</span><input data-f="nom" autocomplete="name"></label>
       <label class="fld"><span>Titre</span><input data-f="titre"></label>
@@ -456,6 +456,7 @@ function settingsExtraHTML() {
     </div>`;
 }
 function settingsExtraMount(r) {
+  appearanceMount(r);
   bind($('#meCard', r), me(), [], () => markDirty());
   const fill = () => $$('[data-qp]', r).forEach((ta) => { ta.value = phrasesFor(ta.dataset.qp).join('\n'); });
   fill();
@@ -689,4 +690,48 @@ function addToPatientProgram(ids, label) {
     touch(p); closeModal();
     toast(add.length ? `${add.length} exercice(s) ajouté(s) au programme de ${fullName(p)}` : 'Déjà dans le programme');
   });
+}
+
+/* =====================================================================
+   8. Apparence (thème et mode clair / sombre) – réglage de l'appareil,
+      stocké hors des données chiffrées car il ne contient rien de personnel.
+   ===================================================================== */
+const THEMES = [
+  ['lagon', 'Lagon', '#f2f4f5', '#ffffff', '#0b7a83', '#f2f4f5'],
+  ['cabinet', 'Cabinet', '#edf1f6', '#ffffff', '#1d4f91', '#1d4f91'],
+  ['sauge', 'Sauge', '#f4f0e6', '#fffdf7', '#5b7b5e', '#f4f0e6'],
+  ['corail', 'Corail', '#ffffff', '#f7f7f8', '#e4572e', '#ffffff'],
+  ['graphite', 'Graphite', '#fafafa', '#ffffff', '#1f1f1f', '#fafafa'],
+];
+function applyTheme(theme, mode) {
+  const d = document.documentElement;
+  if (theme) { d.dataset.theme = theme; try { localStorage.setItem('kine-theme', theme); } catch (e) {} }
+  if (mode !== undefined) {
+    if (mode) d.dataset.mode = mode; else delete d.dataset.mode;
+    try { mode ? localStorage.setItem('kine-mode', mode) : localStorage.removeItem('kine-mode'); } catch (e) {}
+  }
+  syncThemeColor();
+}
+function syncThemeColor() {
+  const c = getComputedStyle(document.documentElement).getPropertyValue('--bar-bg').trim();
+  const solid = /^#|^rgb\(/.test(c) ? c : getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+  document.querySelectorAll('meta[name=theme-color]').forEach((m) => { m.setAttribute('content', solid); m.removeAttribute('media'); });
+}
+window.matchMedia && matchMedia('(prefers-color-scheme: dark)').addEventListener('change', syncThemeColor);
+document.addEventListener('DOMContentLoaded', syncThemeColor);
+function appearanceHTML() {
+  const t = document.documentElement.dataset.theme || 'lagon', md = document.documentElement.dataset.mode || '';
+  return `<h2 class="sec-title">Apparence</h2><div class="card">
+    <div class="themes">${THEMES.map(([k, l, bg, card, pr, bar]) => `<button class="th${k === t ? ' on' : ''}" data-th="${k}">
+      <span class="pv" style="background:${bg}"><i style="background:${bar};${bar === bg ? 'border-bottom:1px solid #0001' : ''}"></i><b style="background:${card};box-shadow:0 0 0 1px #0000000d"></b><u style="background:${pr}"></u></span>${l}</button>`).join('')}</div>
+    <div class="seg" id="thMode" style="margin:12px 0 0"><button data-m="">Auto</button><button data-m="light">Clair</button><button data-m="dark">Sombre</button></div>
+    <p class="small muted" style="margin:8px 0 0">« Auto » suit le réglage clair / sombre de l’iPhone.</p></div>`;
+}
+function appearanceMount(r) {
+  const paintMode = () => $$('#thMode button', r).forEach((b) => b.classList.toggle('on', b.dataset.m === (document.documentElement.dataset.mode || '')));
+  paintMode();
+  $$('[data-th]', r).forEach((b) => b.addEventListener('click', () => {
+    applyTheme(b.dataset.th); $$('[data-th]', r).forEach((x) => x.classList.toggle('on', x === b));
+  }));
+  $$('#thMode button', r).forEach((b) => b.addEventListener('click', () => { applyTheme(null, b.dataset.m); paintMode(); }));
 }

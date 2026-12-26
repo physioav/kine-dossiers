@@ -15,6 +15,10 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
 <link rel="stylesheet" href="style.css">
+<script>
+  (function () { var d = document.documentElement;
+    try { d.dataset.theme = localStorage.getItem('kine-theme') || 'lagon'; var m = localStorage.getItem('kine-mode'); if (m) d.dataset.mode = m; } catch (e) { d.dataset.theme = 'lagon'; } })();
+</script>
 </head>
 <body>
 <main id="app" aria-live="polite"></main>
